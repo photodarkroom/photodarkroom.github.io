@@ -58,6 +58,10 @@ Live at https://nicoleesther.github.io/PHOTO-darkroom/
 
 `border/index.html` is a drawing page for collage and junk journal frames. Draw with a fine pen, marker, brush, pencil, outline pen, spray, dots or stars, and every stroke is mirrored left and right, up and down, into all four corners, or as a kaleidoscope. Pick ink and paper colours and an A5, A4, square, phone or post page, trace over your own picture, undo and redo, and save a PNG with or without the paper.
 
+## Print darkroom
+
+`print/index.html` turns a photo into one of three old print processes. X-ray gives glowing inverted film with edge detail and a blue, teal or grey tint. Cyanotype gives a Prussian blue print on paper with a ragged brushed coating edge, mottling, a sun print (photogram) mode and classic, indigo or tea toning. Lino print gives a one-colour block print with hand-cut line shading, threshold, line spacing and angle, ink texture and ink and paper colours. Save a PNG.
+
 ## Running it
 
-Each page is a single HTML file with no build step. With GitHub Pages on, the home page is at the root and lets you pick a tool: the ASCII page is at `/ascii/`, the stitch page is at `/stitch/`, the metal page is at `/metal/`, the pattern page is at `/pattern/` the spray page is at `/spray/` and the border page is at `/border/`.
+Each page is a single HTML file with no build step. With GitHub Pages on, the home page is at the root and lets you pick a tool: the ASCII page is at `/ascii/`, the stitch page is at `/stitch/`, the metal page is at `/metal/`, the pattern page is at `/pattern/` the spray page is at `/spray/`, the border page is at `/border/` and the print page is at `/print/`.
