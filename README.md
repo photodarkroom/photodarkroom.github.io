@@ -11,6 +11,7 @@ Live at https://nicoleesther.github.io/PHOTO-darkroom/
 - Drag and drop a photo, choose one from a folder, or paste a copied photo
 - Character sets: Fine (about 70 characters), Classic, Blocks, Dots, Braille, Lines, Binary, or your own
 - Width, brightness and contrast sliders, plus looks: dither, invert, outline, sharpen, mirror, scanlines and vignette
+- Keep lines holds on to thin dark lines, and Fill shapes blanks a plain background and gives pale parts of the subject characters, so drawings read clearly even at small widths
 - Colourise: keep the photo's colours (with a vivid slider), use one colour, a two-colour gradient from dark to light parts, or a rainbow
 - Paper styles: paper, dark, terminal, blueprint, sepia and riso pink
 - Copy the text, or save it as `.txt` or `.png`, with or without a background

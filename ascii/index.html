@@ -177,6 +177,8 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
             <label title="Flip left to right"><input type="checkbox" id="mirror"> Mirror</label>
             <label title="Blank every other row, like an old screen"><input type="checkbox" id="scan"> Scanlines</label>
             <label title="Fade out toward the edges"><input type="checkbox" id="vignette"> Vignette</label>
+            <label title="Hold on to thin dark lines, so drawings read at small widths"><input type="checkbox" id="lines" checked> Keep lines</label>
+            <label title="Blank out a plain background and give pale parts of the subject characters"><input type="checkbox" id="fill" checked> Fill shapes</label>
           </div>
           <p class="sub">Paper</p>
           <div class="chips" id="papers"></div>
@@ -216,7 +218,7 @@ const RAMPS=[
 ];
 const $=id=>document.getElementById(id);
 const out=$('out'),sheet=$('sheet');
-const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
+const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,lines:true,fill:true,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
 const PAPERS=[{id:'white',name:'Paper',bg:'#f8f7f3',ink:'#2a2a28'},{id:'dark',name:'Dark',bg:'#161615',ink:'#efede7',dark:1},{id:'terminal',name:'Terminal',bg:'#0b130c',ink:'#7dff8f',dark:1},{id:'blueprint',name:'Blueprint',bg:'#1c4c8a',ink:'#eaf2ff',dark:1},{id:'sepia',name:'Sepia',bg:'#f0e2c6',ink:'#5a3a1d'},{id:'risograph',name:'Riso pink',bg:'#fbe6ea',ink:'#e2457a'},{id:'typewriter',name:'Typewriter',bg:'#ecebe3',ink:'#24231f',font:'"Special Elite"',tex:1}];
 const fontOf=()=>(paperOf().font||'"IBM Plex Mono"')+', ui-monospace, monospace';
 const paperOf=()=>PAPERS.find(p=>p.id===S.paper)||PAPERS[0];
@@ -254,6 +256,21 @@ function convert(im,o){im=small(im);
   const d=g.getImageData(0,0,W,H).data,N=W*H;
   let Lu=new Float32Array(N);
   for(let i=0;i<N;i++){const p=i*4;Lu[i]=d[p+3]<10?255:.2126*d[p]+.7152*d[p+1]+.0722*d[p+2]}
+  // keep lines: look closer inside each character's area, so a thin dark line isn't averaged away
+  if(o.lines){const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,k=Math.max(1,Math.min(6,Math.floor(Math.min(iw/W,ih/H))));
+    if(k>1){const c2=document.createElement('canvas');c2.width=W*k;c2.height=H*k;const g2=c2.getContext('2d',{willReadFrequently:true});
+      if(o.mirror){g2.translate(W*k,0);g2.scale(-1,1)}g2.imageSmoothingQuality='high';g2.drawImage(im,0,0,W*k,H*k);
+      const e=g2.getImageData(0,0,W*k,H*k).data,WK=W*k;
+      for(let y=0;y<H;y++)for(let x=0;x<W;x++){let mn=255,sm=0;
+        for(let j=0;j<k;j++){let q=((y*k+j)*WK+x*k)*4;for(let i2=0;i2<k;i2++,q+=4){const l=e[q+3]<10?255:.2126*e[q]+.7152*e[q+1]+.0722*e[q+2];sm+=l;if(l<mn)mn=l}}
+        const av=sm/(k*k);if(av-mn>35)Lu[y*W+x]=av-(av-mn)*.8}}}
+  // fill shapes: the plain background joined to the edges goes blank, and pale parts of the subject still get characters
+  let bgM=null;
+  if(o.fill){const ed=[];for(let x=0;x<W;x++){ed.push(Lu[x],Lu[(H-1)*W+x])}for(let y=0;y<H;y++){ed.push(Lu[y*W],Lu[y*W+W-1])}
+    ed.sort((a,b)=>a-b);const bl=ed[ed.length>>1],tol=22;bgM=new Uint8Array(N);const st=[];
+    for(let x=0;x<W;x++)st.push(x,(H-1)*W+x);for(let y=0;y<H;y++)st.push(y*W,y*W+W-1);
+    while(st.length){const i=st.pop();if(bgM[i]||Math.abs(Lu[i]-bl)>tol)continue;bgM[i]=1;const x=i%W;if(x>0)st.push(i-1);if(x<W-1)st.push(i+1);if(i>=W)st.push(i-W);if(i<N-W)st.push(i+W)}
+    let cnt=0;for(let i=0;i<N;i++)cnt+=bgM[i];if(cnt<N*.08)bgM=null}
   const at=(A,x,y)=>A[Math.min(H-1,Math.max(0,y))*W+Math.min(W-1,Math.max(0,x))];
   if(o.sharpen){const B=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let t=0;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++)t+=at(Lu,x+k,y+j);B[y*W+x]=Lu[y*W+x]+1.2*(Lu[y*W+x]-t/9)}Lu=B}
   if(o.edges){const E=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -266,6 +283,7 @@ function convert(im,o){im=small(im);
     let v=f*(Lu[i]-128)+128+o.bri*1.28;
     if(o.invert)v=255-v;v=v<0?0:v>255?255:v;
     I[i]=o.dark?v/255:1-v/255;
+    if(bgM){if(bgM[i]){I[i]=0;continue}I[i]=.2+I[i]*.8}
     if(o.vignette){const x=(i%W)/W-.5,y=Math.floor(i/W)/H-.5,r=Math.hypot(x,y)/.7071,fall=Math.min(1,Math.max(0,(r-.45)/.55));I[i]*=1-fall*fall*(3-2*fall)}}
   const n=braille?2:tiles.length,q=new Uint16Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -284,7 +302,10 @@ function convert(im,o){im=small(im);
       else{ch=tiles[q[r*W+k]];px=k;py=r}
       s+=ch;
       if(colors){const p=(py*W+px)*4;let col;
-        if(cm==='photo'){const m=(d[p]+d[p+1]+d[p+2])/3,f=c=>Math.round(Math.min(255,Math.max(0,m+(c-m)*vk)));col=`rgb(${f(d[p])},${f(d[p+1])},${f(d[p+2])})`}
+        if(cm==='photo'){const m=(d[p]+d[p+1]+d[p+2])/3,f=c=>Math.min(255,Math.max(0,m+(c-m)*vk));let rr=f(d[p]),gg=f(d[p+1]),bb=f(d[p+2]);
+          // keep pale colours readable on light paper (and very dark ones on dark paper)
+          const lu=.2126*rr+.7152*gg+.0722*bb;if(!o.dark&&lu>165){const s=165/lu;rr*=s;gg*=s;bb*=s}else if(o.dark&&lu<95){const t=(95-lu)/95;rr+=(200-rr)*t*.6;gg+=(200-gg)*t*.6;bb+=(200-bb)*t*.6}
+          col=`rgb(${Math.round(rr)},${Math.round(gg)},${Math.round(bb)})`}
         else if(cm==='one')col=o.cA;
         else if(cm==='grad'){const t=(d[p]*.2126+d[p+1]*.7152+d[p+2]*.0722)/255;col=`rgb(${A.map((a,i)=>Math.round(a+(B[i]-a)*t))})`}
         else{const hue=((k/Math.max(1,across))*300+(r/Math.max(1,rows))*60)%360;col=`hsl(${hue.toFixed(0)},${Math.round(Math.min(100,70*vk))}%,${o.dark?62:48}%)`}
@@ -403,7 +424,7 @@ function applyPaper(){const P=paperOf();S.dark=!!P.dark;sheet.style.background=P
   $('papers').innerHTML=PAPERS.map(p=>`<button type="button" class="b" data-p="${p.id}" aria-pressed="${p.id===P.id}"><i style="background:${p.bg};box-shadow:inset 0 0 0 3px ${p.bg},inset 0 0 0 12px ${p.ink}"></i>${p.name}</button>`).join('')}
 function sync(){
   for(const k of['cols','bri','con']){$(k).value=S[k];$(k+'V').value=S[k]}
-  for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','clear'])$(k).checked=S[k];syncC();
+  for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','lines','fill','clear'])$(k).checked=S[k];syncC();
   $('custom').value=S.custom;applyPaper();chips();
 }
 let t;function toast(m){$('toast').textContent=m;clearTimeout(t);t=setTimeout(()=>$('toast').textContent='',2800)}
@@ -423,7 +444,7 @@ $('ramps').addEventListener('click',pick);
 $('custom').addEventListener('input',e=>{S.custom=e.target.value;chips();save();render()});
 let raf=0;const queue=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 for(const k of['cols','bri','con'])$(k).addEventListener('input',e=>{S[k]=+e.target.value;$(k+'V').value=S[k];save();queue()});
-for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette'])$(k).addEventListener('change',e=>{S[k]=e.target.checked;save();render()});
+for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','lines','fill'])$(k).addEventListener('change',e=>{S[k]=e.target.checked;save();render()});
 const CMODES=[{id:'off',n:'Off'},{id:'photo',n:'Photo'},{id:'one',n:'One colour'},{id:'grad',n:'Gradient'},{id:'rain',n:'Rainbow'}];
 const CPAL=['#1d1b1b','#e57d97','#f3b9c6','#b23a48','#c27a88','#e8a04c','#e9c75b','#7fae6e','#2f6f5e','#7fb3e8','#2f5f9a','#7b6bb8','#a7a7a7','#ffffff'];
 function pal(el,key){const v=S[key].toLowerCase();$(el).innerHTML=CPAL.map(c=>`<button type="button" style="background:${c}" data-c="${c}" aria-label="${c}" aria-pressed="${v===c}"></button>`).join('')
