@@ -54,6 +54,10 @@ Live at https://nicoleesther.github.io/PHOTO-darkroom/
 - Threshold, gap closing and filling of enclosed shapes, so line drawings become solid silhouettes
 - Any spray, background and silhouette colours; save a `.png`, with or without a background
 
+## Pixel darkroom
+
+`pixel/index.html` turns a photo into pixel art with a numbered grid chart, for beads, cross stitch or pixel patterns. Choose how many squares across and how many colours, tidy stray pixels and make colours more vivid. Every colour gets a number and a count in the key; recolour any colour, turn the grid off over a colour such as the background, or leave a colour blank. Show grid lines, row and column numbers, numbers in each square and a thick line every 5 or 10 squares, then save the chart or the clean pixel art as a PNG.
+
 ## Running it
 
-Each page is a single HTML file with no build step. With GitHub Pages on, the home page is at the root and lets you pick a tool: the ASCII page is at `/ascii/`, the stitch page is at `/stitch/`, the metal page is at `/metal/`, the pattern page is at `/pattern/` and the spray page is at `/spray/`.
+Each page is a single HTML file with no build step. With GitHub Pages on, the home page is at the root and lets you pick a tool: the ASCII page is at `/ascii/`, the stitch page is at `/stitch/`, the metal page is at `/metal/`, the pattern page is at `/pattern/`, the spray page is at `/spray/` and the pixel page is at `/pixel/`.
