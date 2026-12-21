@@ -90,6 +90,14 @@ input[type=range]{width:100%;height:32px;accent-color:#6b6a66}
 .tog label{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 10px;background:var(--btn);border:1px solid #9c9b97;box-shadow:inset 0 1px 0 #f6f5f2;cursor:pointer;font-size:12px}
 .tog .wide{grid-column:1/-1}
 .sub{margin:12px 0 8px;color:#55534f}
+.cpick{margin-top:10px}.cpick>span{display:block;margin:0 0 6px;font-size:12px;color:var(--mute)}
+.pal{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pal button{width:30px;height:30px;border:1px solid #8a8984;cursor:pointer;padding:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.45)}
+.pal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.pal label{position:relative;width:30px;height:30px;border:1px dashed #8a8984;display:grid;place-items:center;font-size:15px;cursor:pointer;background:var(--paper)}
+.pal label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+@media(pointer:coarse){.pal button,.pal label{width:38px;height:38px}}
+.hide{display:none!important}
 #papers .b i{display:inline-block;width:12px;height:12px;margin-right:7px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px}
 .tog input{accent-color:#3b6fd8;width:15px;height:15px}
 .drop{display:grid;justify-items:center;gap:10px;padding:20px 14px;text-align:center;background:var(--paper);border:1.5px dashed #9c9b97;box-shadow:inset 0 2px 0 rgba(0,0,0,.05);cursor:pointer;transition:background .15s,border-color .15s}
@@ -164,7 +172,6 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
           <div class="tog">
             <label title="Spread shading into fine grain"><input type="checkbox" id="dither"> Dither</label>
             <label title="Swap light and dark"><input type="checkbox" id="invert"> Invert</label>
-            <label title="Keep the photo's colours"><input type="checkbox" id="color"> Colour</label>
             <label title="Draw only the outlines"><input type="checkbox" id="edges"> Outline</label>
             <label title="Crisper detail"><input type="checkbox" id="sharpen"> Sharpen</label>
             <label title="Flip left to right"><input type="checkbox" id="mirror"> Mirror</label>
@@ -173,6 +180,15 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
           </div>
           <p class="sub">Paper</p>
           <div class="chips" id="papers"></div>
+        </div>
+        <div>
+          <h2>Colourise</h2>
+          <div class="chips" id="cmodes"></div>
+          <div id="cbox">
+            <div class="cpick" id="cpA"><span id="cpAL">Colour</span><div class="pal" id="palA"></div></div>
+            <div class="cpick" id="cpB"><span>Light parts</span><div class="pal" id="palB"></div></div>
+            <div class="row" id="vividRow" style="margin-top:8px"><label for="vivid">Vivid</label><input type="range" id="vivid" min="-50" max="100" value="30"><input type="number" id="vividV" aria-label="Vivid, type a number"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -200,12 +216,12 @@ const RAMPS=[
 ];
 const $=id=>document.getElementById(id);
 const out=$('out'),sheet=$('sheet');
-const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,color:false,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
+const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
 const PAPERS=[{id:'white',name:'Paper',bg:'#f8f7f3',ink:'#2a2a28'},{id:'dark',name:'Dark',bg:'#161615',ink:'#efede7',dark:1},{id:'terminal',name:'Terminal',bg:'#0b130c',ink:'#7dff8f',dark:1},{id:'blueprint',name:'Blueprint',bg:'#1c4c8a',ink:'#eaf2ff',dark:1},{id:'sepia',name:'Sepia',bg:'#f0e2c6',ink:'#5a3a1d'},{id:'risograph',name:'Riso pink',bg:'#fbe6ea',ink:'#e2457a'},{id:'typewriter',name:'Typewriter',bg:'#ecebe3',ink:'#24231f',font:'"Special Elite"',tex:1}];
 const fontOf=()=>(paperOf().font||'"IBM Plex Mono"')+', ui-monospace, monospace';
 const paperOf=()=>PAPERS.find(p=>p.id===S.paper)||PAPERS[0];
 let saved=null;try{saved=JSON.parse(localStorage.getItem('asciiDarkroom')||'null')}catch(e){}
-if(saved)Object.assign(S,saved);
+if(saved)Object.assign(S,saved);if(saved&&saved.color&&!saved.cmode)S.cmode='photo';
 if(!RAMPS.some(r=>r.id===S.ramp))S.ramp='fine';
 if(saved&&saved.dark&&!saved.paper)S.paper='dark';else if(innerWidth<600)S.cols=80;
 const save=()=>{try{localStorage.setItem('asciiDarkroom',JSON.stringify(S))}catch(e){}};
@@ -260,14 +276,19 @@ function convert(im,o){im=small(im);
         if(y+1<H){if(x>0)I[i+W-1]+=e*3/16;I[i+W]+=e*5/16;if(x+1<W)I[i+W+1]+=e/16}}}
     else q[i]=Math.min(n-1,Math.floor(v*n));
   }
-  const lines=[],colors=o.color?[]:null;
+  const cm=o.cmode||'off',lines=[],colors=cm!=='off'?[]:null,hx=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),A=hx(o.cA||'#e57d97'),B=hx(o.cB||'#7fb3e8'),vk=1+(o.vivid||0)/100;
   for(let r=0;r<rows;r++){let s='';
     for(let k=0;k<across;k++){let ch,px,py;
       if(braille){let m=0;for(const[dx,dy,b]of BITS){const x=k*2+dx,y=r*4+dy;if(x<W&&y<H&&q[y*W+x])m|=b}
         ch=String.fromCharCode(0x2800+m);px=k*2;py=r*4+1}
       else{ch=tiles[q[r*W+k]];px=k;py=r}
       s+=ch;
-      if(colors){const p=(py*W+px)*4,col=`rgb(${d[p]},${d[p+1]},${d[p+2]})`;for(const _ of ch)colors.push(col)}}
+      if(colors){const p=(py*W+px)*4;let col;
+        if(cm==='photo'){const m=(d[p]+d[p+1]+d[p+2])/3,f=c=>Math.round(Math.min(255,Math.max(0,m+(c-m)*vk)));col=`rgb(${f(d[p])},${f(d[p+1])},${f(d[p+2])})`}
+        else if(cm==='one')col=o.cA;
+        else if(cm==='grad'){const t=(d[p]*.2126+d[p+1]*.7152+d[p+2]*.0722)/255;col=`rgb(${A.map((a,i)=>Math.round(a+(B[i]-a)*t))})`}
+        else{const hue=((k/Math.max(1,across))*300+(r/Math.max(1,rows))*60)%360;col=`hsl(${hue.toFixed(0)},${Math.round(Math.min(100,70*vk))}%,${o.dark?62:48}%)`}
+        for(const _ of ch)colors.push(col)}}
     if(o.scan&&r%2)s=s.replace(/[^\n]/gu,braille?'\u2800':' ');
     lines.push(s)}
   return{lines,colors,cols:across*L,rows,cell,text:lines.join('\n')};
@@ -382,7 +403,7 @@ function applyPaper(){const P=paperOf();S.dark=!!P.dark;sheet.style.background=P
   $('papers').innerHTML=PAPERS.map(p=>`<button type="button" class="b" data-p="${p.id}" aria-pressed="${p.id===P.id}"><i style="background:${p.bg};box-shadow:inset 0 0 0 3px ${p.bg},inset 0 0 0 12px ${p.ink}"></i>${p.name}</button>`).join('')}
 function sync(){
   for(const k of['cols','bri','con']){$(k).value=S[k];$(k+'V').value=S[k]}
-  for(const k of['dither','invert','color','edges','sharpen','mirror','scan','vignette','clear'])$(k).checked=S[k];
+  for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','clear'])$(k).checked=S[k];syncC();
   $('custom').value=S.custom;applyPaper();chips();
 }
 let t;function toast(m){$('toast').textContent=m;clearTimeout(t);t=setTimeout(()=>$('toast').textContent='',2800)}
@@ -402,7 +423,21 @@ $('ramps').addEventListener('click',pick);
 $('custom').addEventListener('input',e=>{S.custom=e.target.value;chips();save();render()});
 let raf=0;const queue=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 for(const k of['cols','bri','con'])$(k).addEventListener('input',e=>{S[k]=+e.target.value;$(k+'V').value=S[k];save();queue()});
-for(const k of['dither','invert','color','edges','sharpen','mirror','scan','vignette'])$(k).addEventListener('change',e=>{S[k]=e.target.checked;save();render()});
+for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette'])$(k).addEventListener('change',e=>{S[k]=e.target.checked;save();render()});
+const CMODES=[{id:'off',n:'Off'},{id:'photo',n:'Photo'},{id:'one',n:'One colour'},{id:'grad',n:'Gradient'},{id:'rain',n:'Rainbow'}];
+const CPAL=['#1d1b1b','#e57d97','#f3b9c6','#b23a48','#c27a88','#e8a04c','#e9c75b','#7fae6e','#2f6f5e','#7fb3e8','#2f5f9a','#7b6bb8','#a7a7a7','#ffffff'];
+function pal(el,key){const v=S[key].toLowerCase();$(el).innerHTML=CPAL.map(c=>`<button type="button" style="background:${c}" data-c="${c}" aria-label="${c}" aria-pressed="${v===c}"></button>`).join('')
+  +`<label title="Pick any colour" style="background:${CPAL.includes(v)?'var(--paper)':v}">+<input type="color" value="${v}" aria-label="Pick any colour"></label>`}
+function syncC(){$('cmodes').innerHTML=CMODES.map(m=>`<button type="button" class="b" data-m="${m.id}" aria-pressed="${S.cmode===m.id}">${m.n}</button>`).join('');
+  pal('palA','cA');pal('palB','cB');$('vivid').value=S.vivid;$('vividV').value=S.vivid;
+  $('cbox').classList.toggle('hide',S.cmode==='off');$('cpA').classList.toggle('hide',!['one','grad'].includes(S.cmode));$('cpB').classList.toggle('hide',S.cmode!=='grad');
+  $('vividRow').classList.toggle('hide',!['photo','rain'].includes(S.cmode));$('cpAL').textContent=S.cmode==='grad'?'Dark parts':'Colour'}
+$('cmodes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cmode=b.dataset.m;syncC();save();render()});
+for(const[el,key]of[['palA','cA'],['palB','cB']]){
+  $(el).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.c;pal(el,key);save();render()});
+  $(el).addEventListener('input',e=>{if(e.target.type!=='color')return;S[key]=e.target.value;e.target.parentNode.style.background=S[key];$(el).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));save();render()})}
+$('vivid').addEventListener('input',e=>{S.vivid=+e.target.value;$('vividV').value=S.vivid;save();render()});
+$('vividV').addEventListener('change',e=>{S.vivid=Math.max(-50,Math.min(100,+e.target.value||0));$('vivid').value=S.vivid;save();render()});
 $('papers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.paper=b.dataset.p;applyPaper();save();render();if(paperOf().font)document.fonts.load('40px '+paperOf().font).then(()=>render()).catch(()=>{})});
 if(document.fonts)document.fonts.ready.then(()=>{if(paperOf().font)render()});
 if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{for(const k in cellCache)delete cellCache[k];render()});
