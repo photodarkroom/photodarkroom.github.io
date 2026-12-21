@@ -170,6 +170,11 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
           <div class="row"><label for="vivid">Vivid</label><input type="range" id="vivid" min="-50" max="50" value="0"><input type="number" id="vividV" aria-label="Vivid, type a number"></div>
         </div>
         <div>
+          <h2>Lines</h2>
+          <div class="row"><label for="lineK">Keep lines</label><input type="range" id="lineK" min="0" max="100" value="60"><input type="number" id="lineKV" aria-label="Keep lines, type a number"></div>
+          <div class="tog" style="margin-top:8px"><label><input type="checkbox" id="outline" checked> Outline the shape</label></div>
+        </div>
+        <div>
           <h2>Colours</h2>
           <p class="hint">Tap a square to change its colour. <b>Grid</b> turns the grid on or off over that colour, <b>Blank</b> leaves it empty.</p>
           <div class="chips" style="margin-bottom:10px"><button type="button" class="b" id="bgOff">No grid on background</button><button type="button" class="b" id="keysReset">Reset colours</button></div>
@@ -205,13 +210,13 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
 <script>
 {
 const $=id=>document.getElementById(id);
-const DEF={sq:32,cols:6,tidy:1,vivid:0,lines:true,edgeN:true,cellN:false,legend:true,bold:5,cell:24};
+const DEF={sq:32,cols:6,tidy:1,vivid:0,lineK:60,outline:true,lines:true,edgeN:true,cellN:false,legend:true,bold:5,cell:24};
 const S={...DEF};
 try{const sv=JSON.parse(localStorage.getItem('pixelDarkroom')||'null');if(sv)Object.assign(S,sv)}catch(e){}
 const save=()=>{try{localStorage.setItem('pixelDarkroom',JSON.stringify(S))}catch(e){}};
 const pv=$('pv'),sheet=$('sheet');
 let img=null,imgId=0,showOrig=false;
-let pal=[],palKey='',ov={};// ov[i]={hex,grid:false,rm:true}
+let pal=[],base=[],palKey='',ov={};// ov[i]={hex,grid:false,rm:true}
 let G=null;// {gw,gh,idx:Int16Array,counts}
 
 const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
@@ -227,12 +232,18 @@ function pixels(w,h){const c=document.createElement('canvas');c.width=w;c.height
   if(v)for(let i=0;i<d.length;i+=4){const m=(d[i]+d[i+1]+d[i+2])/3;for(let k=0;k<3;k++)d[i+k]=Math.min(255,Math.max(0,m+(d[i+k]-m)*(1+v)))}
   return d}
 const W3=[2,4,3];
+function boxBlur(a,W,H,r){const t=new Float32Array(W*H),o=new Float32Array(W*H),n=2*r+1;
+  for(let y=0;y<H;y++){const row=y*W;let s=0;for(let x=-r;x<=r;x++)s+=a[row+Math.min(W-1,Math.max(0,x))];
+    for(let x=0;x<W;x++){t[row+x]=s/n;s+=a[row+Math.min(W-1,x+r+1)]-a[row+Math.max(0,x-r)]}}
+  for(let x=0;x<W;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(H-1,Math.max(0,y))*W+x];
+    for(let y=0;y<H;y++){o[y*W+x]=s/n;s+=t[Math.min(H-1,y+r+1)*W+x]-t[Math.max(0,y-r)*W+x]}}
+  return o}
 const dist=(a,b)=>{const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2],r=(a[0]+b[0])/2;return(2+r/256)*dr*dr+4*dg*dg+(2+(255-r)/256)*db*db};
 function palette(){
   const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,f=Math.min(1,180/Math.max(iw,ih)),w=Math.max(4,Math.round(iw*f)),h=Math.max(4,Math.round(ih*f));
   const key=[imgId,S.cols,S.vivid].join('|');if(key===palKey)return;palKey=key;ov={};
   const d=pixels(w,h),P=[];for(let i=0;i<d.length;i+=4)if(d[i+3]>=128)P.push([d[i],d[i+1],d[i+2]]);
-  if(!P.length){pal=[[255,255,255]];return}
+  if(!P.length){base=[[255,255,255]];return}
   const K=Math.min(S.cols,P.length);
   // k-means++ with a fixed seed so the same photo always gives the same colours
   let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -245,12 +256,12 @@ function palette(){
     for(let k=0;k<C.length;k++)if(sum[k][3])C[k]=[sum[k][0]/sum[k][3],sum[k][1]/sum[k][3],sum[k][2]/sum[k][3]]}
   // drop near-duplicates, then number dark to light like a chart key
   const out=[];for(const c of C)if(!out.some(o=>dist(o,c)<60))out.push(c.map(Math.round));
-  pal=out.sort((a,b)=>lum(a)-lum(b));
+  base=out.sort((a,b)=>lum(a)-lum(b));
 }
 
 /* ---------- 2. the grid: 4×4 samples per square, majority colour wins ---------- */
 function grid(){
-  palette();
+  palette();pal=base.map(c=>c.slice());
   const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,gw=S.sq,gh=Math.max(1,Math.round(gw*ih/iw)),R=4,sw=gw*R,sh=gh*R;
   const d=pixels(sw,sh),idx=new Int16Array(gw*gh),K=pal.length,votes=new Int32Array(K+1);
   for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){votes.fill(0);
@@ -262,7 +273,33 @@ function grid(){
     for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const v=src[y*gw+x];cnt.clear();let same=0,n=0;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=gw||Y>=gh)continue;const u=src[Y*gw+X];n++;if(u===v)same++;cnt.set(u,(cnt.get(u)||0)+1)}
       if(same<=(p?1:0)){let best=v,bc=0;for(const[u,c]of cnt)if(c>bc){bc=c;best=u}if(bc>=Math.ceil(n*.5))idx[y*gw+x]=best}}}
-  const counts=new Int32Array(K);for(const v of idx)if(v>=0)counts[v]++;
+  // keep a drawing's thin dark lines: a square becomes line colour when enough of it is dark ink
+  const dark=pal.reduce((b,c,i)=>lum(c)<lum(pal[b])?i:b,0),inkI=lum(pal[dark])<90?dark:-2;
+  if(S.lineK>0){const R2=Math.max(4,Math.min(12,Math.round(iw/gw))),w2=gw*R2,h2=gh*R2,d2=pixels(w2,h2),fr=.26*(1-S.lineK/100)+.02,need=Math.max(1,fr*R2*R2);
+    let li=inkI;if(li===-2){pal.push([31,29,29]);li=pal.length-1}
+    let any=false;
+    // ink = very dark, or clearly darker than what's around it (so dark colour areas don't count as lines)
+    const Lm=new Float32Array(w2*h2);for(let i=0;i<w2*h2;i++)Lm[i]=d2[i*4+3]<128?255:d2[i*4]*.2126+d2[i*4+1]*.7152+d2[i*4+2]*.0722;
+    const Lb=boxBlur(boxBlur(Lm,w2,h2,R2),w2,h2,R2);
+    for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){let n=0;
+      for(let y=0;y<R2;y++){let o=(gy*R2+y)*w2+gx*R2;for(let x=0;x<R2;x++,o++){const l=Lm[o];if(l<55||(l<150&&l<Lb[o]-38))n++}}
+      if(n>=need){idx[gy*gw+gx]=li;any=true}}
+    // close one-square gaps in a line
+    if(any){const src=idx.slice(),L=(x,y)=>x>=0&&y>=0&&x<gw&&y<gh&&src[y*gw+x]===li;
+      for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){if(src[y*gw+x]===li)continue;
+        if((L(x-1,y)&&L(x+1,y))||(L(x,y-1)&&L(x,y+1))||(L(x-1,y-1)&&L(x+1,y+1))||(L(x+1,y-1)&&L(x-1,y+1)))idx[y*gw+x]=li}}
+    if(!any&&li===pal.length-1&&inkI===-2)pal.pop()}
+  // outline: background squares touching the shape become line colour, like a sprite
+  if(S.outline){let li=pal.reduce((b,c,i)=>lum(c)<lum(pal[b])?i:b,0);if(lum(pal[li])>=90){pal.push([31,29,29]);li=pal.length-1}
+    const bc=new Map();for(let x=0;x<gw;x++)for(const y of[0,gh-1])bc.set(idx[y*gw+x],(bc.get(idx[y*gw+x])||0)+1);for(let y=0;y<gh;y++)for(const x of[0,gw-1])bc.set(idx[y*gw+x],(bc.get(idx[y*gw+x])||0)+1);
+    let bg=-1,bn=0;for(const[v,n]of bc)if(n>bn){bn=n;bg=v}
+    const src=idx.slice(),open=new Uint8Array(gw*gh),st=[];// background = that colour, reachable from the edge
+    for(let x=0;x<gw;x++)for(const y of[0,gh-1])st.push(y*gw+x);for(let y=0;y<gh;y++)for(const x of[0,gw-1])st.push(y*gw+x);
+    while(st.length){const i=st.pop();if(open[i]||src[i]!==bg)continue;open[i]=1;const x=i%gw,y=(i-x)/gw;if(x>0)st.push(i-1);if(x<gw-1)st.push(i+1);if(y>0)st.push(i-gw);if(y<gh-1)st.push(i+gw)}
+    const isBgI=i=>open[i]===1,sh=i=>!isBgI(i)&&src[i]!==li;// skip where the shape already has its own line
+    for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const i=y*gw+x;if(!isBgI(i))continue;
+      if((x>0&&sh(i-1))||(x<gw-1&&sh(i+1))||(y>0&&sh(i-gw))||(y<gh-1&&sh(i+gw)))idx[i]=li}}
+  const K2=pal.length,counts=new Int32Array(K2);for(const v of idx)if(v>=0)counts[v]++;
   G={gw,gh,idx,counts};
 }
 
@@ -324,11 +361,11 @@ function redraw(){keys();show()}
 let rr=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rr);rr=requestAnimationFrame(show)});ro.observe(sheet);
 
 /* ---------- controls ---------- */
-const NUMS=['sq','cols','tidy','vivid','cell'],TOGS=['lines','edgeN','cellN','legend'],BOLDS=[{v:0,n:'Off'},{v:5,n:'5'},{v:10,n:'10'}];
+const NUMS=['sq','cols','tidy','vivid','lineK','cell'],TOGS=['lines','edgeN','cellN','legend','outline'],BOLDS=[{v:0,n:'Off'},{v:5,n:'5'},{v:10,n:'10'}];
 function sync(){for(const k of NUMS){$(k).value=S[k];$(k+'V').value=S[k]}for(const k of TOGS)$(k).checked=!!S[k];
   $('bolds').innerHTML=BOLDS.map(b=>`<button type="button" class="b" data-v="${b.v}" aria-pressed="${S.bold===b.v}">${b.n}</button>`).join('')}
 for(const k of NUMS)$(k).addEventListener('input',e=>{S[k]=+e.target.value;$(k+'V').value=S[k];save();if(k!=='cell')run()});
-for(const k of TOGS)$(k).addEventListener('change',e=>{S[k]=e.target.checked;save();show()});
+for(const k of TOGS)$(k).addEventListener('change',e=>{S[k]=e.target.checked;save();k==='outline'?run():show()});
 $('bolds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.bold=+b.dataset.v;sync();save();show()});
 $('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.key').dataset.i,o=ov[i]=ov[i]||{};
   if(b.dataset.a==='grid')o.grid=!gridOn(i);else o.rm=!o.rm;redraw()});

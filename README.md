@@ -56,7 +56,7 @@ Live at https://nicoleesther.github.io/PHOTO-darkroom/
 
 ## Pixel darkroom
 
-`pixel/index.html` turns a photo into pixel art with a numbered grid chart, for beads, cross stitch or pixel patterns. Choose how many squares across and how many colours, tidy stray pixels and make colours more vivid. Every colour gets a number and a count in the key; recolour any colour, turn the grid off over a colour such as the background, or leave a colour blank. Show grid lines, row and column numbers, numbers in each square and a thick line every 5 or 10 squares, then save the chart or the clean pixel art as a PNG.
+`pixel/index.html` turns a photo into pixel art with a numbered grid chart, for beads, cross stitch or pixel patterns. Choose how many squares across and how many colours, tidy stray pixels and make colours more vivid. Keep lines holds on to a drawing's thin dark outlines, and Outline the shape adds a one-square sprite outline around the subject. Every colour gets a number and a count in the key; recolour any colour, turn the grid off over a colour such as the background, or leave a colour blank. Show grid lines, row and column numbers, numbers in each square and a thick line every 5 or 10 squares, then save the chart or the clean pixel art as a PNG.
 
 ## Running it
 
