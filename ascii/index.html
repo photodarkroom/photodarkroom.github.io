@@ -7,7 +7,7 @@
 <title>Ascii darkroom</title>
 <meta name="claude:search" content="A photo to ASCII art converter. Drag a photo into the drop box, choose one from a folder, or paste a copied photo, and it is redrawn in text characters using a full shading ramp, blocks, dots, braille or your own characters, with width, brightness and contrast sliders you can also type into,, dithering, invert, colour, outline, sharpen, mirror, scanlines and vignette looks, and paper styles like terminal green, blueprint, sepia and riso pink. Quiet off-white studio look with grey bevelled monospace buttons, a grey window panel with a thin serif heading, and faint ASCII drawings scattered around. Creamy, thocky mechanical keyboard sounds on every button, with a switch to turn them off. Copy the text or save it as .txt or .png, with an optional transparent background. Save and copy buttons sit right under the art. Works on phones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Ballet:opsz@16..72&family=Crimson+Pro:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600&family=Special+Elite&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ballet:opsz@16..72&family=Crimson+Pro:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600&family=Special+Elite&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f2f0eb;--ink:#2a2a28;--mute:#77756f;--deco:#8f8d87;--panel:#d6d5d1;--edge:#a6a5a0;--btn:#dcdbd7;--paper:#f8f7f3;--blue:#cfe3f3}
 *{box-sizing:border-box;min-width:0}
@@ -90,6 +90,8 @@ input[type=range]{width:100%;height:32px;accent-color:#6b6a66}
 .tog label{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 10px;background:var(--btn);border:1px solid #9c9b97;box-shadow:inset 0 1px 0 #f6f5f2;cursor:pointer;font-size:12px}
 .tog .wide{grid-column:1/-1}
 .sub{margin:12px 0 8px;color:#55534f}
+.ctl .hint{margin:0 0 10px;font-size:13px;line-height:1.45;text-transform:none;letter-spacing:0;color:var(--mute)}
+#out.bold{font-weight:700}
 .cpick{margin-top:10px}.cpick>span{display:block;margin:0 0 6px;font-size:12px;color:var(--mute)}
 .pal{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .pal button{width:30px;height:30px;border:1px solid #8a8984;cursor:pointer;padding:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.45)}
@@ -163,7 +165,7 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
         </div>
         <div>
           <h2>Adjust</h2>
-          <div class="row"><label for="cols">Width</label><input type="range" id="cols" min="30" max="240" value="110"><input type="number" id="colsV" aria-label="Width, type a number"></div>
+          <div class="row"><label for="cols">Width</label><input type="range" id="cols" min="12" max="240" value="110"><input type="number" id="colsV" aria-label="Width, type a number"></div>
           <div class="row"><label for="bri">Brightness</label><input type="range" id="bri" min="-100" max="100" value="0"><input type="number" id="briV" aria-label="Brightness, type a number"></div>
           <div class="row"><label for="con">Contrast</label><input type="range" id="con" min="-100" max="100" value="15"><input type="number" id="conV" aria-label="Contrast, type a number"></div>
         </div>
@@ -182,6 +184,14 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
           </div>
           <p class="sub">Paper</p>
           <div class="chips" id="papers"></div>
+        </div>
+        <div>
+          <h2>Sticker</h2>
+          <p class="hint">For small stickers: fewer, bigger, bolder characters that stay readable when you shrink the image.</p>
+          <div class="chips"><button type="button" class="b" id="stickerGo">Make it a sticker</button></div>
+          <div class="tog" style="margin-top:10px"><label title="Thicker characters"><input type="checkbox" id="bold"> Bold characters</label><label title="Crop the saved PNG close to the art"><input type="checkbox" id="trim"> Trim empty edges</label></div>
+          <div class="row" style="margin-top:8px"><label for="pngFs">Saved size</label><input type="range" id="pngFs" min="14" max="96" step="2" value="14"><input type="number" id="pngFsV" aria-label="Saved character size in pixels, type a number"></div>
+          <p class="hint" id="pngInfo"></p>
         </div>
         <div>
           <h2>Colourise</h2>
@@ -218,7 +228,7 @@ const RAMPS=[
 ];
 const $=id=>document.getElementById(id);
 const out=$('out'),sheet=$('sheet');
-const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,lines:true,fill:true,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
+const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,lines:true,fill:true,bold:false,pngFs:14,trim:false,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
 const PAPERS=[{id:'white',name:'Paper',bg:'#f8f7f3',ink:'#2a2a28'},{id:'dark',name:'Dark',bg:'#161615',ink:'#efede7',dark:1},{id:'terminal',name:'Terminal',bg:'#0b130c',ink:'#7dff8f',dark:1},{id:'blueprint',name:'Blueprint',bg:'#1c4c8a',ink:'#eaf2ff',dark:1},{id:'sepia',name:'Sepia',bg:'#f0e2c6',ink:'#5a3a1d'},{id:'risograph',name:'Riso pink',bg:'#fbe6ea',ink:'#e2457a'},{id:'typewriter',name:'Typewriter',bg:'#ecebe3',ink:'#24231f',font:'"Special Elite"',tex:1}];
 const fontOf=()=>(paperOf().font||'"IBM Plex Mono"')+', ui-monospace, monospace';
 const paperOf=()=>PAPERS.find(p=>p.id===S.paper)||PAPERS[0];
@@ -403,7 +413,7 @@ function render(){
     for(const ln of last.lines){for(const ch of ln){const c=last.colors?` style="color:${last.colors[k++]}"`:'';h+=grid?`<i${c}>${esc(ch)}</i>`:`<span${c}>${esc(ch)}</span>`}h+='\n'}
     out.innerHTML=h}
   else out.textContent=last.text;
-  $('dims').textContent=`${last.cols} × ${last.rows} characters`;
+  $('dims').textContent=`${last.cols} × ${last.rows} characters`;out.classList.toggle('bold',!!S.bold);pngInfo();
   fit();
 }
 function fit(){
@@ -424,7 +434,7 @@ function applyPaper(){const P=paperOf();S.dark=!!P.dark;sheet.style.background=P
   $('papers').innerHTML=PAPERS.map(p=>`<button type="button" class="b" data-p="${p.id}" aria-pressed="${p.id===P.id}"><i style="background:${p.bg};box-shadow:inset 0 0 0 3px ${p.bg},inset 0 0 0 12px ${p.ink}"></i>${p.name}</button>`).join('')}
 function sync(){
   for(const k of['cols','bri','con']){$(k).value=S[k];$(k+'V').value=S[k]}
-  for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','lines','fill','clear'])$(k).checked=S[k];syncC();
+  for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','lines','fill','clear','bold','trim'])$(k).checked=S[k];$('pngFs').value=S.pngFs;$('pngFsV').value=S.pngFs;syncC();
   $('custom').value=S.custom;applyPaper();chips();
 }
 let t;function toast(m){$('toast').textContent=m;clearTimeout(t);t=setTimeout(()=>$('toast').textContent='',2800)}
@@ -457,6 +467,17 @@ $('cmodes').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 for(const[el,key]of[['palA','cA'],['palB','cB']]){
   $(el).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.c;pal(el,key);save();render()});
   $(el).addEventListener('input',e=>{if(e.target.type!=='color')return;S[key]=e.target.value;e.target.parentNode.style.background=S[key];$(el).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));save();render()})}
+function pngInfo(){if(!last.cols)return;const fs=S.pngFs||14,w=Math.ceil(last.cols*fs*(last.cell||.6)+fs*4),h=Math.ceil(last.rows*fs+fs*4);
+  $('pngInfo').textContent=`Saved PNG: ${S.trim?'up to ':''}${w} × ${h} px, each character ${fs} px tall.`}
+$('bold').addEventListener('change',e=>{S.bold=e.target.checked;save();render()});
+$('trim').addEventListener('change',e=>{S.trim=e.target.checked;save();pngInfo()});
+$('pngFs').addEventListener('input',e=>{S.pngFs=+e.target.value;$('pngFsV').value=S.pngFs;save();pngInfo()});
+$('pngFsV').addEventListener('change',e=>{S.pngFs=Math.max(14,Math.min(96,+e.target.value||14));$('pngFs').value=S.pngFs;save();pngInfo()});
+$('stickerGo').addEventListener('click',()=>{Object.assign(S,{cols:28,ramp:'classic',bold:true,trim:true,fill:true,lines:true,clear:true,pngFs:48,dither:false,scan:false});
+  $('cols').value=S.cols;if($('colsV'))$('colsV').value=S.cols;
+  for(const k of['dither','invert','edges','sharpen','mirror','scan','vignette','lines','fill','clear','bold','trim'])$(k).checked=S[k];$('pngFs').value=S.pngFs;$('pngFsV').value=S.pngFs;
+  S.custom='';if($('custom'))$('custom').value='';chips();
+  save();render();toast&&toast('Sticker settings on: 28 wide, chunky bold characters, see-through PNG at 48 px')});
 $('vivid').addEventListener('input',e=>{S.vivid=+e.target.value;$('vividV').value=S.vivid;save();render()});
 $('vividV').addEventListener('change',e=>{S.vivid=Math.max(-50,Math.min(100,+e.target.value||0));$('vivid').value=S.vivid;save();render()});
 $('papers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.paper=b.dataset.p;applyPaper();save();render();if(paperOf().font)document.fonts.load('40px '+paperOf().font).then(()=>render()).catch(()=>{})});
@@ -500,15 +521,20 @@ $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.write
   const r=document.createRange();r.selectNodeContents(out);const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Press Ctrl/Cmd+C to copy.')}});
 
 function toPNG(){
-  const fs=14,cw=fs*(last.cell||.6),pd=28;
-  const c=document.createElement('canvas');c.width=Math.ceil(last.cols*cw+pd*2);c.height=Math.ceil(last.rows*fs+pd*2);
+  const fs=S.pngFs||14,cw=fs*(last.cell||.6);
+  // trim: only the rows and columns that have characters in them
+  let r0=0,r1=last.rows-1,c0=0,c1=last.cols-1;
+  if(S.trim){const L=last.lines.map(l=>[...l]),blank=ch=>ch===' '||ch==='\u2800';r0=Infinity;r1=-1;c0=Infinity;c1=-1;
+    L.forEach((l,r)=>l.forEach((ch,x)=>{if(!blank(ch)){r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,x);c1=Math.max(c1,x)}}));if(r1<0){r0=c0=0;r1=last.rows-1;c1=last.cols-1}}
+  const pd=Math.round(S.trim?fs*.6:fs*2),ox=pd-c0*cw,oy=pd-r0*fs;
+  const c=document.createElement('canvas');c.width=Math.ceil((c1-c0+1)*cw+pd*2);c.height=Math.ceil((r1-r0+1)*fs+pd*2);
   const g=c.getContext('2d');if(!S.clear){g.fillStyle=paperOf().bg;g.fillRect(0,0,c.width,c.height)}
   const P=paperOf(),tw=!!P.tex;let seed=11;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
   if(tw&&!S.clear){const id=g.getImageData(0,0,c.width,c.height),d=id.data;for(let i=0;i<d.length;i+=4){const v=(rnd()-.5)*14;d[i]+=v;d[i+1]+=v;d[i+2]+=v}g.putImageData(id,0,0);
     g.fillStyle='rgba(58,56,51,.4)';for(let i=0,n=c.width*c.height/9000;i<n;i++){g.beginPath();g.arc(rnd()*c.width,rnd()*c.height,.4+rnd()*.9,0,7);g.fill()}}
-  g.font=`${fs}px ${fontOf()}`;g.textBaseline='top';g.textAlign='center';g.fillStyle=P.ink;
+  g.font=`${S.bold?'700 ':''}${fs}px ${fontOf()}`;g.textBaseline='top';g.textAlign='center';g.fillStyle=P.ink;
   let k=0;last.lines.forEach((ln,r)=>{let x=0;for(const ch of ln){if(last.colors)g.fillStyle=last.colors[k++];
-    if(tw&&ch!==' '){g.globalAlpha=.72+rnd()*.28;g.fillText(ch,pd+x*cw+cw/2+(rnd()-.5)*.7,pd+r*fs+(rnd()-.5)*.8)}else g.fillText(ch,pd+x*cw+cw/2,pd+r*fs);x++}});g.globalAlpha=1;
+    if(tw&&ch!==' '){g.globalAlpha=.72+rnd()*.28;g.fillText(ch,ox+x*cw+cw/2+(rnd()-.5)*.7,oy+r*fs+(rnd()-.5)*.8)}else g.fillText(ch,ox+x*cw+cw/2,oy+r*fs);x++}});g.globalAlpha=1;
   return c;
 }
 let dl=null;
