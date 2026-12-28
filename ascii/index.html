@@ -161,6 +161,7 @@ dialog::backdrop{background:rgba(242,240,235,.75)}
         <div>
           <h2>Characters</h2>
           <div class="chips" id="ramps"></div>
+          <div class="row" id="dotRow" style="margin-top:10px"><label for="dotK">Dot detail</label><input type="range" id="dotK" min="0" max="100" value="55"><input type="number" id="dotKV" aria-label="Dot detail, type a number"></div>
           <input type="text" id="custom" placeholder="Or type your own, light to dark" aria-label="Custom characters, from light to dark">
         </div>
         <div>
@@ -223,12 +224,13 @@ const RAMPS=[
   {id:'blocks',name:'Blocks',c:" ░▒▓█"},
   {id:'dots',name:'Dots',c:" .·•●"},
   {id:'braille',name:'Braille',c:null},
+  {id:'dotart',name:'Dot art',c:null},
   {id:'lines',name:'Lines',c:" .-=≡"},
   {id:'binary',name:'Binary',c:" 01"}
 ];
 const $=id=>document.getElementById(id);
 const out=$('out'),sheet=$('sheet');
-const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,lines:true,fill:true,bold:false,pngFs:14,trim:false,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
+const S={ramp:'fine',custom:'',cols:110,bri:0,con:15,dither:false,invert:false,lines:true,fill:true,dotK:55,bold:false,pngFs:14,trim:false,color:false,cmode:'off',cA:'#b23a48',cB:'#7fb3e8',vivid:30,dark:false,clear:false,edges:false,sharpen:false,mirror:false,scan:false,vignette:false,paper:'white'};
 const PAPERS=[{id:'white',name:'Paper',bg:'#f8f7f3',ink:'#2a2a28'},{id:'dark',name:'Dark',bg:'#161615',ink:'#efede7',dark:1},{id:'terminal',name:'Terminal',bg:'#0b130c',ink:'#7dff8f',dark:1},{id:'blueprint',name:'Blueprint',bg:'#1c4c8a',ink:'#eaf2ff',dark:1},{id:'sepia',name:'Sepia',bg:'#f0e2c6',ink:'#5a3a1d'},{id:'risograph',name:'Riso pink',bg:'#fbe6ea',ink:'#e2457a'},{id:'typewriter',name:'Typewriter',bg:'#ecebe3',ink:'#24231f',font:'"Special Elite"',tex:1}];
 const fontOf=()=>(paperOf().font||'"IBM Plex Mono"')+', ui-monospace, monospace';
 const paperOf=()=>PAPERS.find(p=>p.id===S.paper)||PAPERS[0];
@@ -287,9 +289,26 @@ function convert(im,o){im=small(im);
     const gx=at(Lu,x+1,y-1)+2*at(Lu,x+1,y)+at(Lu,x+1,y+1)-at(Lu,x-1,y-1)-2*at(Lu,x-1,y)-at(Lu,x-1,y+1);
     const gy=at(Lu,x-1,y+1)+2*at(Lu,x,y+1)+at(Lu,x+1,y+1)-at(Lu,x-1,y-1)-2*at(Lu,x,y-1)-at(Lu,x+1,y-1);
     E[y*W+x]=255-Math.min(255,Math.hypot(gx,gy)*.9)}Lu=E}
+  const dotArt=braille&&o.ramp==='dotart'&&!o.custom;
+  if(dotArt){// outline dot art: edges + drawn lines, thinned to single dots
+    const B=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let t=0;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++)t+=at(Lu,x+k,y+j);B[y*W+x]=t/9}
+    const G=new Float32Array(N),D=new Uint8Array(N);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const gx=at(B,x+1,y-1)+2*at(B,x+1,y)+at(B,x+1,y+1)-at(B,x-1,y-1)-2*at(B,x-1,y)-at(B,x-1,y+1);
+      const gy=at(B,x-1,y+1)+2*at(B,x,y+1)+at(B,x+1,y+1)-at(B,x-1,y-1)-2*at(B,x,y-1)-at(B,x+1,y-1);
+      G[y*W+x]=Math.hypot(gx,gy);const a=(Math.atan2(gy,gx)*180/Math.PI+180)%180;D[y*W+x]=a<22.5||a>=157.5?0:a<67.5?1:a<112.5?2:3}
+    const K=o.dotK??55,thr=12+(100-K)*1.6,M=new Uint8Array(N),NB=[[1,0],[1,1],[0,1],[-1,1]];
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,g=G[i];if(g<thr)continue;const[dx,dy]=NB[D[i]];
+      if(g>=at(G,x+dx,y+dy)&&g>=at(G,x-dx,y-dy))M[i]=1}
+    // a line drawn in the picture is kept as one line, not the two edges either side of it
+    const DL=new Uint8Array(N);for(let i=0;i<N;i++){const l=Lu[i];if(l<90&&l<B[i]-12)DL[i]=1}
+    const near=new Uint8Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(DL[y*W+x])for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){const X=x+k,Y=y+j;if(X>=0&&Y>=0&&X<W&&Y<H)near[Y*W+X]=1}
+    for(let i=0;i<N;i++){if(near[i]&&!DL[i])M[i]=0;if(DL[i])M[i]=1}
+    var dotI=new Float32Array(N);for(let i=0;i<N;i++)dotI[i]=o.invert?1-M[i]:M[i]}
   const c=o.con*2.55,f=(259*(c+255))/(255*(259-c));
   const I=new Float32Array(N);
   for(let i=0;i<N;i++){
+    if(dotArt){I[i]=dotI[i];continue}
     let v=f*(Lu[i]-128)+128+o.bri*1.28;
     if(o.invert)v=255-v;v=v<0?0:v>255?255:v;
     I[i]=o.dark?v/255:1-v/255;
@@ -381,7 +400,7 @@ function decorate(){
 }
 
 function chips(){
-  const cur=S.custom?null:S.ramp;
+  const cur=S.custom?null:S.ramp;$('dotRow').classList.toggle('hide',cur!=='dotart');$('dotK').value=S.dotK;$('dotKV').value=S.dotK;
   $('ramps').innerHTML=RAMPS.map(r=>`<button type="button" class="b" data-id="${r.id}" aria-pressed="${cur===r.id}">${r.name}</button>`).join('');
   const r=RAMPS.find(x=>x.id===S.ramp);
   $('inuse').textContent=S.custom?S.custom.trim().slice(0,10):(r&&r.c?r.c.trim().slice(-6):'⣀⣤⣶⣿');
@@ -469,6 +488,8 @@ for(const[el,key]of[['palA','cA'],['palB','cB']]){
   $(el).addEventListener('input',e=>{if(e.target.type!=='color')return;S[key]=e.target.value;e.target.parentNode.style.background=S[key];$(el).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));save();render()})}
 function pngInfo(){if(!last.cols)return;const fs=S.pngFs||14,w=Math.ceil(last.cols*fs*(last.cell||.6)+fs*4),h=Math.ceil(last.rows*fs+fs*4);
   $('pngInfo').textContent=`Saved PNG: ${S.trim?'up to ':''}${w} × ${h} px, each character ${fs} px tall.`}
+$('dotK').addEventListener('input',e=>{S.dotK=+e.target.value;$('dotKV').value=S.dotK;save();render()});
+$('dotKV').addEventListener('change',e=>{S.dotK=Math.max(0,Math.min(100,+e.target.value||0));$('dotK').value=S.dotK;save();render()});
 $('bold').addEventListener('change',e=>{S.bold=e.target.checked;save();render()});
 $('trim').addEventListener('change',e=>{S.trim=e.target.checked;save();pngInfo()});
 $('pngFs').addEventListener('input',e=>{S.pngFs=+e.target.value;$('pngFsV').value=S.pngFs;save();pngInfo()});
